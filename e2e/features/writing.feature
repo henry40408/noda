@@ -109,6 +109,8 @@ Feature: Writing from a phone
     Given I open the notebook
     When I press "Reading list"
     And I press "Edit"
+    # Without this wait the deletion can reach the server before the form's request.
+    And there is a field named "body"
     And the note "reading-list" is deleted from another machine
     And I write "too late" as the body
     And I submit "Save"
@@ -122,6 +124,7 @@ Feature: Writing from a phone
     Given I open the notebook on a <screen>
     When I press "Budget review"
     And I press "Edit"
+    And there is a field named "body"
     And another machine changes the line "the q3 budget is late" of "budget-review" to "the q3 budget is very late"
     And I write "the q3 budget is nearly done\n\n- [ ] chase the marketing line due:2000-01-01\n" as the body
     And I submit "Save"
@@ -147,7 +150,8 @@ Feature: Writing from a phone
   Scenario: Pinning a note that was deleted in the meantime says so
     Given I open the notebook
     When I press "Reading list"
-    And the note "reading-list" is deleted from another machine
+    Then the note is headed "Reading list"
+    When the note "reading-list" is deleted from another machine
     And I submit "Pin"
     Then the page says "No such note"
     And the page does not say "did not answer"

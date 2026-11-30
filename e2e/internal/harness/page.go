@@ -329,13 +329,20 @@ func (p Page) FillWithBytes(name string, size int) error {
 const searchField = "input[name='q']"
 
 // Search types a query and presses Enter, as a phone keyboard would.
-func (p Page) Search(query string) error { return p.typeInto(searchField, query+kb.Enter) }
+func (p Page) Search(query string) error {
+	if err := p.typeInto(searchField, query); err != nil {
+		return err
+	}
+	return p.Browser.Do(chromedp.KeyEvent(kb.Enter))
+}
 
-// typeInto empties the field matching selector, focuses it and types keys.
+// typeInto empties the field matching selector, focuses it and types text.
 // The field is awaited: the script-less pass clicks a link or button and gets
 // no signal when the next page has loaded, so the field may not exist yet.
-func (p Page) typeInto(selector, keys string) error {
-	err := Eventually("focusing "+selector, func() (bool, error) {
+// The text is typed again until the field holds it, because keys can be lost
+// without an error.
+func (p Page) typeInto(selector, text string) error {
+	return Eventually("typing into "+selector, func() (bool, error) {
 		focused, err := Exec[bool](p.Browser, `const el = document.querySelector(arguments[0]);
 			if (!el) return false;
 			el.focus();
@@ -347,36 +354,54 @@ func (p Page) typeInto(selector, keys string) error {
 		if !focused {
 			return false, fmt.Errorf("this page has no field matching %s", selector)
 		}
-		return true, nil
+		if err := p.Browser.Do(chromedp.KeyEvent(text)); err != nil {
+			return false, err
+		}
+		return p.hasTyped(selector, text)
 	})
+}
+
+// hasTyped reports whether the field matching selector holds text; the error
+// says what it holds instead.
+func (p Page) hasTyped(selector, text string) (bool, error) {
+	held, err := Exec[string](p.Browser, `return document.querySelector(arguments[0])?.value ?? '';`, selector)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return p.Browser.Do(chromedp.KeyEvent(keys))
+	if held != text {
+		return false, fmt.Errorf("the field %s holds %q", selector, held)
+	}
+	return true, nil
 }
 
 // TypeSearch types a query without submitting, for filter-as-you-type. It uses
 // real backspaces rather than clearing the value, which fires no input event
 // and so let "delete what you typed" pass against a script that never ran.
+// Like typeInto, it types again until the field holds the query.
 func (p Page) TypeSearch(query string) error {
-	held, err := Exec[int](p.Browser, `const el = document.querySelector(arguments[0]);
-		if (!el) return -1;
-		el.focus();
-		return el.value.length;`, searchField)
-	if err != nil {
-		return err
-	}
-	if held < 0 {
-		return fmt.Errorf("this page has no search field")
-	}
-	actions := []chromedp.Action[chromedp.Void]{}
-	for range held {
-		actions = append(actions, chromedp.KeyEvent(kb.Backspace))
-	}
-	if query != "" {
-		actions = append(actions, chromedp.KeyEvent(query))
-	}
-	return p.Browser.Do(actions...)
+	return Eventually("typing a search", func() (bool, error) {
+		held, err := Exec[int](p.Browser, `const el = document.querySelector(arguments[0]);
+			if (!el) return -1;
+			el.focus();
+			return el.value.length;`, searchField)
+		if err != nil {
+			return false, err
+		}
+		if held < 0 {
+			return false, fmt.Errorf("this page has no search field")
+		}
+		actions := []chromedp.Action[chromedp.Void]{}
+		for range held {
+			actions = append(actions, chromedp.KeyEvent(kb.Backspace))
+		}
+		if query != "" {
+			actions = append(actions, chromedp.KeyEvent(query))
+		}
+		if err := p.Browser.Do(actions...); err != nil {
+			return false, err
+		}
+		return p.hasTyped(searchField, query)
+	})
 }
 
 // HitKeys sends real keystrokes to whatever has the focus, as a keyboard does.

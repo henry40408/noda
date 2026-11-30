@@ -101,6 +101,12 @@ func registerKeyboardSteps(scenario *godog.ScenarioContext, w *world) {
 	scenario.Step(`^the search field has the focus$`, func() error {
 		return harness.Eventually("the search field to have the focus", w.page().SearchFieldFocused)
 	})
+	scenario.Step(`^there is a field named `+quoted+`$`, func(name string) error {
+		return harness.Eventually(fmt.Sprintf("a field named %q", name), func() (bool, error) {
+			_, present, err := w.page().FieldHolds(name)
+			return present, err
+		})
+	})
 	scenario.Step(`^the field named `+quoted+` holds `+quoted+`$`, func(name, held string) error {
 		var last string
 		err := harness.Eventually(fmt.Sprintf("the %s field to hold %q", name, held), func() (bool, error) {
