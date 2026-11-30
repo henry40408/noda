@@ -114,10 +114,12 @@
     if (!answer.ok) return failed("The server said: " + words(answer, text));
     const next = parse(text).querySelector(".pane.read");
     if (!next) return location.reload();
-    // The server's page replaces the guess.
-    reread(pane, next);
+    // The server's page replaces the guess. A pane no longer on screen was read
+    // again meanwhile, perhaps from before this write.
+    const gone = !pane.isConnected;
+    if (!gone) reread(pane, next);
     // A pin moves the row: panes.js asks for the rows again.
-    app.dispatchEvent(new CustomEvent("noda:stale"));
+    app.dispatchEvent(new CustomEvent("noda:stale", { detail: gone }));
   };
 
   const write = async (form, button) => {

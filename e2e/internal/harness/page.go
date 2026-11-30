@@ -56,6 +56,14 @@ func (p Page) FrontPageSearch() (string, bool, error) {
 		return link && new URL(link.href).searchParams.get('q');`)
 }
 
+// ReadLinkSearch is the q parameter, empty for none, of the reading pane's link
+// saying what; absent when there is no such link.
+func (p Page) ReadLinkSearch(what string) (string, bool, error) {
+	return p.optionalText(`const link = [...document.querySelectorAll('.pane.read a')]
+			.find(a => a.textContent.includes(arguments[0]));
+		return link ? new URL(link.href).searchParams.get('q') || '' : null;`, what)
+}
+
 // Rows is every visible row's text, in one round trip so a navigation between
 // finding and reading cannot go stale. The visibility filter is required: the
 // listing carries every note and hides the excluded ones, and innerText falls
@@ -470,6 +478,9 @@ func (p Page) FieldHolds(name string) (string, bool, error) {
 // GoBack is the browser's own back button, which pops the history entry a
 // press pushed, unlike the page's chevron (a plain link).
 func (p Page) GoBack() error { return p.Browser.Back() }
+
+// Reload loads the page at the address again, as the browser's button would.
+func (p Page) Reload() error { return p.Browser.Reload() }
 
 // Remember marks the window, to tell a pane swap from a navigation: the mark
 // survives exactly as long as the document.

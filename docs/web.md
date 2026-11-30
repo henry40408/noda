@@ -294,6 +294,9 @@ screen the controls are drawn tighter: a rail item is 40px from 1280px, a note's
 
 The listing beside a note is fetched by the script, not sent with the page, since a phone never
 draws it. Without scripts a note on a wide screen is the note and the way back to the listing.
+It is fetched with the address's search and order, so a reload brings back the same rows.
+Searching and ordering there keep the note open and change only the query of its address; a
+note the search leaves out stays, with no row to mark. Back returns the rows with the address.
 
 ## The keyboard
 
@@ -433,8 +436,8 @@ Every screen works without it. With it:
 - the keys of [the keyboard](#the-keyboard);
 - the listing filters as you type;
 - the network screen fetches its own news instead of reloading whole;
-- on a two-pane screen, picking a note, sending the search and pressing back replace the reading
-  half instead of the page;
+- on a two-pane screen, picking a note, sending the search, choosing an order and pressing back
+  replace what changed instead of the page;
 - a write is sent where it was made: the form goes by `fetch` and the answer lands on the page
   that is already there, so the scroll and the focus stay and a dropped connection leaves what
   was typed in the box;
@@ -448,9 +451,9 @@ unconverted, not wrong.
 header (`read`, `index`, `screen` or `news`), and the server sends that region from the same
 function that builds the whole page: 5,757 bytes down to 2,452 for a note, 3,243 to 1,173 for a
 network-screen poll, and 5,510 to 3,089 for a search from the listing (the address still gets the
-query, so back works), against the same five notes. On a two-pane screen a search or an order
-asks for `screen`, since the front page's links carry both. The search box in a note page's index column is left
-alone, since ⏎ there means going to the listing. The part is a substring of the page (the page
+query, so back works), against the same five notes. On a two-pane screen the links beside the
+rows carry the search and the order too, so a change to either asks for them again: `screen` on
+the listing, `index` and `read` beside a note. The part is a substring of the page (the page
 tests assert it), and the whole page is always a correct answer: no header, or a name the server
 does not know, gets the page, and every fetch picks the element it wants out of whatever arrives.
 The one name that is not a region is `sent`, sent with a write: the answer is `204` and an

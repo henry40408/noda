@@ -20,6 +20,12 @@ func registerNotebookSteps(scenario *godog.ScenarioContext, w *world) {
 	scenario.Step(`^the notebook has a front page linking `+quoted+`$`, func(title string) error {
 		return w.server.WriteFrontPage(strings.ReplaceAll(strings.ToLower(title), " ", "-"))
 	})
+	scenario.Step(`^the note's link `+quoted+` carries no search$`, func(what string) error {
+		return harness.Eventually(fmt.Sprintf("the link %q to carry no search", what), func() (bool, error) {
+			carried, present, err := w.page().ReadLinkSearch(what)
+			return present && carried == "", err
+		})
+	})
 	scenario.Step(`^the front page's link carries the search `+quoted+`$`, func(query string) error {
 		return harness.Eventually(fmt.Sprintf("the front page's link to carry the search %q", query), func() (bool, error) {
 			searched, present, err := w.page().FrontPageSearch()
@@ -54,7 +60,7 @@ func registerNotebookSteps(scenario *godog.ScenarioContext, w *world) {
 			window.holdNext = false;
 			window.fetch = (url, init) => {
 				const kind = init && init.headers && init.headers['x-noda-fragment'];
-				if (!window.holdNext || (kind !== 'read' && kind !== 'index')) return fetched(url, init);
+				if (!window.holdNext || !['read', 'index', 'screen'].includes(kind)) return fetched(url, init);
 				window.holdNext = false;
 				return new Promise((resolve, reject) => {
 					window.heldBack.push(() => fetched(url, init).then(resolve, reject));

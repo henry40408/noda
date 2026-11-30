@@ -299,11 +299,8 @@
     if (field && field.value) {
       field.value = "";
       field.dispatchEvent(new Event("input", { bubbles: true }));
-      // Asked of the server (it is in the listing's address): ask again, for
-      // everything. A note's address carries it too, and sending from there
-      // would leave the note.
-      if (app.classList.contains("at-list") &&
-          new URLSearchParams(location.search).get("q")) field.form.requestSubmit();
+      // Asked of the server (it is in the address): ask again, for everything.
+      if (new URLSearchParams(location.search).get("q")) field.form.requestSubmit();
       return;
     }
     const out = control("Escape");

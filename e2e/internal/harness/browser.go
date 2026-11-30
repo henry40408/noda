@@ -165,6 +165,14 @@ func (b *Browser) Back() error {
 	return b.WaitForLoad()
 }
 
+// Reload is the browser's own reload button.
+func (b *Browser) Reload() error {
+	if err := chromedp.Do(b.ctx, chromedp.Reload()); err != nil {
+		return err
+	}
+	return b.WaitForLoad()
+}
+
 // WaitForLoad waits for document.readyState to be "complete". CDP does not
 // wait after a click, so a read that follows a navigation waits first.
 func (b *Browser) WaitForLoad() error {

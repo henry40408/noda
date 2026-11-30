@@ -60,6 +60,7 @@ func registerNavigationSteps(scenario *godog.ScenarioContext, w *world) {
 	scenario.Step(`^I press the order `+quoted+`$`, func(name string) error { return w.page().PressOrder(name) })
 	scenario.Step(`^I press back$`, func() error { return w.page().TapBack() })
 	scenario.Step(`^I go back$`, func() error { return w.page().GoBack() })
+	scenario.Step(`^I reload the page$`, func() error { return w.page().Reload() })
 	scenario.Step(`^I remember this page$`, func() error { return w.page().Remember() })
 	scenario.Step(`^it is still the same page$`, func() error {
 		return harness.Eventually("the page to still be the one that was marked", w.page().Remembered)
