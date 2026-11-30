@@ -89,23 +89,51 @@ type Order struct {
 	Reversed bool
 }
 
-// asked is the query string this order is asked for by, q carried through it.
-// The default order writes nothing, so the default listing has one address.
-func (o Order) asked(typed string) string {
+// View is the listing as an address asks for it: the search line and the order.
+// A note's address carries it too, so opening a note loses neither.
+//
+// The addresses it writes are unescaped: a redirect sends one as it stands and a
+// page escapes it.
+type View struct {
+	Typed string
+	Order Order
+}
+
+// viewOf reads a query string. An unknown sort is the default rather than an
+// error: links write it, so anything else is a hand-edited address. r is a
+// checkbox: present means yes.
+func viewOf(raw string) View {
+	sorted, _ := cmd.SortNamed(parameter(raw, "sort"))
+	return View{
+		Typed: parameter(raw, "q"),
+		Order: Order{Sort: sorted, Reversed: parameter(raw, "r") != ""},
+	}
+}
+
+// asked is the query string this view is asked for by. A default writes nothing,
+// so the default listing has one address.
+func (v View) asked() string {
 	var parts []string
-	if typed != "" {
-		parts = append(parts, "q="+encoded(typed))
+	if v.Typed != "" {
+		parts = append(parts, "q="+encoded(v.Typed))
 	}
-	if o.Sort != cmd.SortSlug {
-		parts = append(parts, "sort="+o.Sort.Name())
+	if v.Order.Sort != cmd.SortSlug {
+		parts = append(parts, "sort="+v.Order.Sort.Name())
 	}
-	if o.Reversed {
+	if v.Order.Reversed {
 		parts = append(parts, "r=1")
 	}
 	if len(parts) == 0 {
 		return ""
 	}
 	return "?" + strings.Join(parts, "&")
+}
+
+func (v View) listing(book string) string { return "/nb/" + book + v.asked() }
+
+// note is the address of a note's page, or of the screen tail names under it.
+func (v View) note(book, id, tail string) string {
+	return "/nb/" + book + "/n/" + id + tail + v.asked()
 }
 
 // Listing is what the listing's index pane is drawn from. Drift is the pill
@@ -119,6 +147,8 @@ type Listing struct {
 	Drift string
 	Zone  *time.Location
 }
+
+func (l Listing) view() View { return View{Typed: l.Asked.Typed, Order: l.Order} }
 
 // ListingPage is a notebook's notes, narrowed by whatever was typed. front is
 // the front page beside them, when the notebook has one.
@@ -161,7 +191,7 @@ func ListingPane(list Listing) string {
 	return indexPane(indexParts{
 		book: list.Book, asked: list.Asked, order: &list.Order,
 		counted: counted, drift: list.Drift,
-		rows: listingRuns(list) + emptySentence(list.Book, list.Asked, total, shown),
+		rows: listingRuns(list) + emptySentence(list, shown),
 	})
 }
 
@@ -179,7 +209,7 @@ func listingRuns(list Listing) string {
 			out.WriteString("<section class=\"run\"><h2>" + escape(heading) + "</h2>")
 			current = heading
 		}
-		out.WriteString(listingRow(list.Book, row, list.Asked.Terms))
+		out.WriteString(listingRow(list, row))
 	}
 	if current != "" {
 		out.WriteString("</section>")
@@ -226,7 +256,7 @@ func monthOf(stamp *string, zone *time.Location) string {
 }
 
 // listingRow is one note's row in the index pane.
-func listingRow(book string, row Row, terms []string) string {
+func listingRow(list Listing, row Row) string {
 	// The pin mark goes last, after the tags.
 	pin := ""
 	if row.Pinned {
@@ -239,9 +269,9 @@ func listingRow(book string, row Row, terms []string) string {
 	// A hidden row's title is unmarked, as the script would leave it.
 	title := escape(row.Title)
 	if row.Shown {
-		title = highlight(row.Title, terms)
+		title = highlight(row.Title, list.Asked.Terms)
 	}
-	return "<a class=\"row " + hueClass(row.ID) + "\"" + hidden + " href=\"/nb/" + escape(book) + "/n/" + escape(row.ID) + "\">" +
+	return "<a class=\"row " + hueClass(row.ID) + "\"" + hidden + " href=\"" + escape(list.view().note(list.Book, row.ID, "")) + "\">" +
 		"<span class=\"title\">" + title + "</span>" +
 		"<span class=\"under\">" + when(row.Stamp) + tagLine(row.Tags) + pin + "</span>" +
 		"<span class=\"id\">" + escape(row.ID) + "</span></a>"
@@ -249,7 +279,8 @@ func listingRow(book string, row Row, terms []string) string {
 
 // emptySentence: only the no-match sentence is ever hidden; typing cannot fill
 // an empty notebook.
-func emptySentence(book string, asked Asked, total, shown int) string {
+func emptySentence(list Listing, shown int) string {
+	total := len(list.Rows)
 	if total == 0 {
 		return "<div class=\"empty\"><b>No notes yet</b>Run <code>noda add \"First note\"</code> in a terminal to start one.</div>"
 	}
@@ -257,8 +288,9 @@ func emptySentence(book string, asked Asked, total, shown int) string {
 	if shown > 0 {
 		hidden = " hidden"
 	}
-	return "<div class=\"empty\"" + hidden + "><b>No notes match <span class=\"asked\">" + escape(asked.Typed) + "</span></b>" +
-		"This notebook holds " + plural(total, "note") + ". <a href=\"/nb/" + escape(book) + "\">Clear the search</a> to see them.</div>"
+	cleared := View{Order: list.Order}.listing(list.Book)
+	return "<div class=\"empty\"" + hidden + "><b>No notes match <span class=\"asked\">" + escape(list.Asked.Typed) + "</span></b>" +
+		"This notebook holds " + plural(total, "note") + ". <a href=\"" + escape(cleared) + "\">Clear the search</a> to see them.</div>"
 }
 
 // indexParts is what indexPane frames. A nil order draws no sort bar.
@@ -331,7 +363,7 @@ func sortbar(book string, asked Asked, order Order) string {
 	out.WriteString("<nav class=\"sortbar\" aria-label=\"Order\"><span class=\"lab\">Order</span>")
 	for _, sort := range cmd.AllSorts {
 		here := sort == order.Sort
-		next := Order{Sort: sort, Reversed: here && !order.Reversed}
+		next := View{Typed: asked.Typed, Order: Order{Sort: sort, Reversed: here && !order.Reversed}}
 		current, label, arrow, key := "", "Order by "+sort.Name(), "", ""
 		switch {
 		case here:
@@ -342,7 +374,7 @@ func sortbar(book string, asked Asked, order Order) string {
 		case sort == order.Sort.Next():
 			key = keyed("o", "Next order")
 		}
-		out.WriteString("<a href=\"/nb/" + escape(book) + escape(next.asked(asked.Typed)) + "\"" + current +
+		out.WriteString("<a href=\"" + escape(next.listing(book)) + "\"" + current +
 			" aria-label=\"" + escape(label) + "\"" + key + ">" + escape(sort.Name()) + arrow + "</a>")
 	}
 	out.WriteString("</nav>")
@@ -636,7 +668,7 @@ func readPane(book string, reading Reading) string {
 		pinned = "<span class=\"pin\">" + style.PinMark + "</span>"
 	}
 	return "<section class=\"pane read\">" +
-		"<header class=\"topbar\">" + back("/nb/"+escape(book), book, "Escape") +
+		"<header class=\"topbar\">" + back(reading.View.listing(book), book, "Escape") +
 		// The note's title: the index pane beside it already names the notebook.
 		"<span class=\"place\">" + escape(reading.Title) + "</span></header>" +
 		"<main class=\"note " + hueClass(reading.ID) + "\"><article>" +
@@ -649,13 +681,13 @@ func readPane(book string, reading Reading) string {
 // margin is everything about a note that is not its text: what can be done to
 // it, its tags and stamps, and which notes link to it.
 func margin(book string, reading Reading) string {
-	at := "/nb/" + escape(book) + "/n/" + escape(reading.ID)
-	return "<aside class=\"margin\">" + readBar(at, reading.Pinned) +
+	about := About{ID: reading.ID, View: reading.View}
+	return "<aside class=\"margin\">" + readBar(book, about, reading.Pinned) +
 		"<dl class=\"about\">" +
-		aboutRow("Tags", "chips", tagChips(book, reading.Tags)) +
+		aboutRow("Tags", "chips", tagChips(book, reading.View.Order, reading.Tags)) +
 		aboutRow("Updated", "", fullTime(reading.Updated)) +
 		aboutRow("Created", "", fullTime(reading.Created)) +
-		"</dl>" + linkedFrom(book, reading.LinkedFrom) + "</aside>"
+		"</dl>" + linkedFrom(book, reading.View, reading.LinkedFrom) + "</aside>"
 }
 
 // aboutRow is a term and what it says, or nothing when there is nothing to say.
@@ -670,27 +702,28 @@ func aboutRow(term, class, content string) string {
 }
 
 // tagChips link to the listing narrowed to each tag, written by query.Scoped as
-// the tag screen does.
-func tagChips(book string, tags []string) string {
+// the tag screen does. The tag takes the search's place; the order stays.
+func tagChips(book string, order Order, tags []string) string {
 	if len(tags) == 0 {
 		return "<span class=\"none\">none</span>"
 	}
 	var out strings.Builder
 	for _, tag := range tags {
-		out.WriteString("<a class=\"tag\" href=\"/nb/" + escape(book) + "?q=" + escape(encoded(query.Scoped(tag))) + "\">" + escape(tag) + "</a>")
+		narrowed := View{Typed: query.Scoped(tag), Order: order}
+		out.WriteString("<a class=\"tag\" href=\"" + escape(narrowed.listing(book)) + "\">" + escape(tag) + "</a>")
 	}
 	return out.String()
 }
 
 // linkedFrom is the notes that point at this one, each in its own colour.
-func linkedFrom(book string, rows []Row) string {
+func linkedFrom(book string, view View, rows []Row) string {
 	var out strings.Builder
 	out.WriteString("<section class=\"beside\"><h2>Linked from <span>" + strconv.Itoa(len(rows)) + "</span></h2>")
 	if len(rows) == 0 {
 		out.WriteString("<p class=\"none\">No other note links here.</p>")
 	}
 	for _, row := range rows {
-		out.WriteString("<a class=\"mini " + hueClass(row.ID) + "\" href=\"/nb/" + escape(book) + "/n/" + escape(row.ID) + "\">" + escape(row.Title) + "</a>")
+		out.WriteString("<a class=\"mini " + hueClass(row.ID) + "\" href=\"" + escape(view.note(book, row.ID, "")) + "\">" + escape(row.Title) + "</a>")
 	}
 	out.WriteString("</section>")
 	return out.String()
@@ -700,16 +733,17 @@ func linkedFrom(book string, rows []Row) string {
 // Delete is safe on the bar because /delete is a confirmation page. Pin is
 // labelled with what a press does, and is the one item that writes without a
 // page in between: it is undone by pressing it again.
-func readBar(at string, pinned bool) string {
-	pin := barItem{icon: iconPin, label: "Pin", act: postTo(at+"/pin", "pin"), key: "p", then: "Unpin"}
+func readBar(book string, about About, pinned bool) string {
+	at := func(tail string) string { return about.at(book, tail) }
+	pin := barItem{icon: iconPin, label: "Pin", act: postTo(at("/pin"), "pin"), key: "p", then: "Unpin"}
 	if pinned {
-		pin = barItem{icon: iconPin, label: "Unpin", act: postTo(at+"/unpin", "pin"), key: "p", then: "Pin"}
+		pin = barItem{icon: iconPin, label: "Unpin", act: postTo(at("/unpin"), "pin"), key: "p", then: "Pin"}
 	}
 	return actionBar([]barItem{
-		{icon: iconEdit, label: "Edit", act: goTo(at + "/edit"), key: "e"},
-		{icon: iconTags, label: "Tags", act: goTo(at + "/tags"), key: "t"},
-		{icon: iconRename, label: "Rename", act: goTo(at + "/rename"), key: "r"},
+		{icon: iconEdit, label: "Edit", act: goTo(at("/edit")), key: "e"},
+		{icon: iconTags, label: "Tags", act: goTo(at("/tags")), key: "t"},
+		{icon: iconRename, label: "Rename", act: goTo(at("/rename")), key: "r"},
 		pin,
-		{icon: iconTrash, label: "Delete", act: goTo(at + "/delete"), mark: markDanger, key: "D"},
+		{icon: iconTrash, label: "Delete", act: goTo(at("/delete")), mark: markDanger, key: "D"},
 	}, "This note")
 }

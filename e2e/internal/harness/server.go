@@ -59,6 +59,18 @@ func (w Workspace) notebookDir() string {
 	return filepath.Join(w.Root, "data", "noda", "notebooks", Notebook)
 }
 
+// WriteFrontPage writes the notebook's README.md: a link to the note key names,
+// and a folded section.
+// It is left uncommitted: a reset removes it.
+func (w Workspace) WriteFrontPage(key string) error {
+	note, err := w.NoteFile(key)
+	if err != nil {
+		return err
+	}
+	text := "[onward](" + note + ")\n\n<details>\n<summary>More</summary>\n\nThe hidden part.\n\n</details>\n"
+	return os.WriteFile(filepath.Join(w.notebookDir(), "README.md"), []byte(text), 0o644)
+}
+
 func (w Workspace) remoteDir() string { return filepath.Join(w.Root, "origin.git") }
 
 func (w Workspace) notebooksDir() string { return filepath.Dir(w.notebookDir()) }

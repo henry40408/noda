@@ -109,6 +109,12 @@ func registerNavigationSteps(scenario *godog.ScenarioContext, w *world) {
 			return present && sent == query, err
 		})
 	})
+	scenario.Step(`^the address carries the order `+quoted+`$`, func(name string) error {
+		return harness.Eventually(fmt.Sprintf("the address to carry the order %q", name), func() (bool, error) {
+			ordered, err := w.page().Ordered()
+			return ordered == name, err
+		})
+	})
 	scenario.Step(`^the address carries no search$`, func() error {
 		sent, present, err := w.page().Searched()
 		if err != nil {

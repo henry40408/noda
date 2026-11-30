@@ -100,6 +100,8 @@ type Reading struct {
 	// what the note is, and a margin that waits for a second request would be
 	// empty on first sight.
 	LinkedFrom []Row `json:"linkedFrom"`
+	// View is the listing the note is being read from.
+	View View `json:"view"`
 }
 
 // day is the day a stamp names: `2026-08-15`; anything not a date comes back as
@@ -248,16 +250,18 @@ type Draft struct {
 }
 
 // About is which note a form is about. Title is the note's own, not what was
-// typed into the form: the way back is named after it.
+// typed into the form: the way back is named after it. View is the listing the
+// note is being read from, which the form hands back.
 type About struct {
 	ID    string `json:"id"`
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
+	View  View   `json:"view"`
 }
 
-func (a About) at(book string) string {
-	return "/nb/" + escape(book) + "/n/" + escape(a.ID)
-}
+// at is the address of the note, or of the screen tail names under it. Unescaped,
+// as View's are.
+func (a About) at(book, tail string) string { return a.View.note(book, a.ID, tail) }
 
 // keyed writes the shortcut a control answers to. The script only presses a
 // control that is on the page, so a key can never do what the page cannot, and

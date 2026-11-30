@@ -171,8 +171,9 @@
     app.dispatchEvent(new CustomEvent("noda:read"));
   };
 
-  // Sending the search and choosing an order: both change only the rows. Pushes
-  // first for `swap`'s reason; failures go where a scriptless press would.
+  // Sending the search and choosing an order. Pushes first for `swap`'s reason;
+  // failures go where a scriptless press would. Wide, the front page is on screen
+  // beside the rows and its links carry both, so it is asked for with them.
   const relist = async (where) => {
     push(where);
     listed = where;
@@ -183,7 +184,7 @@
     let text;
     try {
       const answer = await fetch(where, {
-        headers: { accept: "text/html", "x-noda-fragment": "index" },
+        headers: { accept: "text/html", "x-noda-fragment": wide.matches ? "screen" : "index" },
       });
       if (!answer.ok) return location.replace(where);
       text = await answer.text();
@@ -195,6 +196,8 @@
     busy(".pane.index", false);
     // `false`: keep keystrokes typed in flight; an order press leaves the field.
     if (!column(sent, false)) return location.replace(where);
+    const front = sent.querySelector(".pane.read");
+    if (front) app.dispatchEvent(new CustomEvent("noda:reread", { detail: front }));
   };
 
   // A write made in place (a pin) can reorder the rows. sending.js
@@ -260,7 +263,7 @@
     if (!wide.matches) return location.reload();
     const at = location.pathname;
     // As the router tells them apart: only `/nb/<book>/n/<id>` names a note.
-    if (/\/n\/[^/]+$/.test(at)) return swap(at, false);
+    if (/\/n\/[^/]+$/.test(at)) return swap(at + location.search, false);
     screen(at + location.search);
   });
 

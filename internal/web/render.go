@@ -47,6 +47,8 @@ type Around struct {
 	// Notes maps a filename to an id: the spelling a body uses, and the
 	// address the web has.
 	Notes map[string]string
+	// View goes with a link to another note, as it does with a row.
+	View View
 }
 
 // AroundOf builds an Around from the notebook's named files, which opens
@@ -673,7 +675,8 @@ func (w *bodyWriter) route(destination string, embed bool) route {
 	}
 	if path, ok := link.Target(destination); ok {
 		if id, isNote := w.around.Notes[path]; isNote {
-			return route{kind: routeNote, url: "/nb/" + urlPath(w.around.Book) + "/n/" + urlPath(id), id: id}
+			to := "/nb/" + urlPath(w.around.Book) + "/n/" + urlPath(id) + w.around.View.asked()
+			return route{kind: routeNote, url: to, id: id}
 		}
 		return route{kind: routeTo, url: "/nb/" + urlPath(w.around.Book) + "/f/" + urlPath(path)}
 	}

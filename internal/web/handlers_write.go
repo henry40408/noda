@@ -55,7 +55,7 @@ func plainRefusal(status int, text string) answer {
 	return func(w http.ResponseWriter) { writePlain(w, status, text) }
 }
 
-func backToNote(book, id string) answer { return elsewhere("/nb/" + book + "/n/" + id) }
+func backToNote(view View, book, id string) answer { return elsewhere(view.note(book, id, "")) }
 
 func (s *Server) newForm(r *http.Request) (answer, error) {
 	book := r.PathValue("book")
@@ -101,7 +101,7 @@ func (s *Server) newNote(r *http.Request) (answer, error) {
 	}
 	for id := range after {
 		if _, old := before[id]; !old {
-			return backToNote(book, id), nil
+			return backToNote(View{}, book, id), nil
 		}
 	}
 	// Removed again between the two reads.
@@ -122,7 +122,7 @@ func (s *Server) editForm(r *http.Request) (answer, error) {
 		return nil, err
 	}
 	return pageOf(Editing(Edit{
-		Book: r.PathValue("book"), About: About{ID: at.id, Slug: at.slug, Title: parsed.Title}, Body: parsed.Body, Was: was,
+		Book: r.PathValue("book"), About: at.titled(parsed.Title), Body: parsed.Body, Was: was,
 	})), nil
 }
 
@@ -157,7 +157,7 @@ func (s *Server) editNote(r *http.Request) (answer, error) {
 		problem := err.Error()
 		return pageOf(Editing(Edit{Book: book, About: at.about(), Body: body, Was: now, Problem: &problem})), nil
 	}
-	return backToNote(book, at.id), nil
+	return backToNote(at.view, book, at.id), nil
 }
 
 type editClash struct{ mine, was, now string }
@@ -174,7 +174,7 @@ func (s *Server) settleEdit(ctx context.Context, at located, book string, clash 
 	if err != nil {
 		return "", nil, err
 	}
-	about := About{ID: at.id, Slug: at.slug, Title: theirs.Title}
+	about := at.titled(theirs.Title)
 	baseText, found, err := at.opened.BlobText(clash.was)
 	if err != nil {
 		return "", nil, err
@@ -207,7 +207,7 @@ func (s *Server) renameForm(r *http.Request) (answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pageOf(Renaming(r.PathValue("book"), About{ID: at.id, Slug: at.slug, Title: parsed.Title}, parsed.Title, nil)), nil
+	return pageOf(Renaming(r.PathValue("book"), at.titled(parsed.Title), parsed.Title, nil)), nil
 }
 
 func (s *Server) renameNote(r *http.Request) (answer, error) {
@@ -231,7 +231,7 @@ func (s *Server) renameNote(r *http.Request) (answer, error) {
 		problem := err.Error()
 		return pageOf(Renaming(book, at.about(), title, &problem)), nil
 	}
-	return backToNote(book, at.id), nil
+	return backToNote(at.view, book, at.id), nil
 }
 
 func (s *Server) tagsForm(r *http.Request) (answer, error) {
@@ -243,7 +243,7 @@ func (s *Server) tagsForm(r *http.Request) (answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pageOf(Tagging(r.PathValue("book"), About{ID: at.id, Slug: at.slug, Title: parsed.Title}, parsed.Tags, nil)), nil
+	return pageOf(Tagging(r.PathValue("book"), at.titled(parsed.Title), parsed.Tags, nil)), nil
 }
 
 func (s *Server) tagNote(r *http.Request) (answer, error) {
@@ -262,16 +262,16 @@ func (s *Server) tagNote(r *http.Request) (answer, error) {
 	}
 	changes := tagChanges(form)
 	if len(changes) == 0 {
-		return backToNote(book, at.id), nil
+		return backToNote(at.view, book, at.id), nil
 	}
 	lock := s.writing.of(book)
 	lock.Lock()
 	defer lock.Unlock()
 	if _, err := cmd.TagIn(at.opened, at.id, changes, cmd.TouchStamp); err != nil {
 		problem := err.Error()
-		return pageOf(Tagging(book, About{ID: at.id, Slug: at.slug, Title: parsed.Title}, parsed.Tags, &problem)), nil
+		return pageOf(Tagging(book, at.titled(parsed.Title), parsed.Tags, &problem)), nil
 	}
-	return backToNote(book, at.id), nil
+	return backToNote(at.view, book, at.id), nil
 }
 
 // tagChanges: removed = offered (saw) minus still ticked (keep). Against what
@@ -312,7 +312,7 @@ func (s *Server) pinNote(pinned bool) func(*http.Request) (answer, error) {
 		if _, err := cmd.PinIn(at.opened, at.id, pinned, cmd.TouchStamp); err != nil {
 			return nil, err
 		}
-		return backToNote(book, at.id), nil
+		return backToNote(at.view, book, at.id), nil
 	}
 }
 
@@ -325,7 +325,7 @@ func (s *Server) deleteForm(r *http.Request) (answer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pageOf(Deleting(r.PathValue("book"), About{ID: at.id, Slug: at.slug, Title: parsed.Title})), nil
+	return pageOf(Deleting(r.PathValue("book"), at.titled(parsed.Title))), nil
 }
 
 func (s *Server) deleteNote(r *http.Request) (answer, error) {
@@ -340,7 +340,7 @@ func (s *Server) deleteNote(r *http.Request) (answer, error) {
 	if _, err := cmd.RmIn(at.opened, at.id); err != nil {
 		return nil, err
 	}
-	return elsewhere("/nb/" + book), nil
+	return elsewhere(at.view.listing(book)), nil
 }
 
 // baseBody is the body of the version the edit began from, when git has it and

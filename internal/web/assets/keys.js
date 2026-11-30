@@ -113,6 +113,8 @@
   // goes into it, so j and k then scroll what was just opened. Esc comes back.
   let follow = false;
   app.addEventListener("noda:read", () => {
+    // Still the list: a search or an order overtook the note that was coming.
+    if (!app.classList.contains("at-note")) follow = false;
     const note = reading();
     if (!follow || !note) return;
     follow = false;
@@ -297,8 +299,11 @@
     if (field && field.value) {
       field.value = "";
       field.dispatchEvent(new Event("input", { bubbles: true }));
-      // Asked of the server (it is in the address): ask again, for everything.
-      if (new URLSearchParams(location.search).get("q")) field.form.requestSubmit();
+      // Asked of the server (it is in the listing's address): ask again, for
+      // everything. A note's address carries it too, and sending from there
+      // would leave the note.
+      if (app.classList.contains("at-list") &&
+          new URLSearchParams(location.search).get("q")) field.form.requestSubmit();
       return;
     }
     const out = control("Escape");

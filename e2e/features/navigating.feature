@@ -48,6 +48,17 @@ Feature: Getting around the notebook
     When I press the button to write
     Then I am at "/nb/default/new"
 
+  Scenario: A note keeps the search and the order it was opened from
+    Given I open "/nb/default?q=budget&sort=title"
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    And the address carries the search "budget"
+    And the address carries the order "title"
+    When I press back
+    Then I am at "/nb/default"
+    And I do not see a row for "Reading list"
+    And the address carries the order "title"
+
   Scenario: A tag is a way into the listing, not a report
     Given I open "/nb/default/tags"
     When I press "work"

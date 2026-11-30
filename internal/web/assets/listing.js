@@ -28,7 +28,8 @@
         words: title.textContent,
         tags: tags ? [...tags.children].map((tag) => tag.textContent) : [],
         pinned: !!row.querySelector(".pin"),
-        id: row.getAttribute("href").split("/").pop(),
+        // The path: the address carries the listing's query too.
+        id: row.pathname.split("/").pop(),
       };
     });
     total = notes.length;

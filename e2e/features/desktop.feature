@@ -177,6 +177,52 @@ Feature: The same pages on a wider screen
     And the tab is named "Budget review — noda"
     And it is still the same page
 
+  # The pane that comes back is asked for by the whole address, so its links
+  # still carry the order.
+  @scripted
+  Scenario: Going back to a note keeps the order it was opened from
+    Given I open "/nb/default?sort=title" on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I press "Reading list"
+    Then the note is headed "Reading list"
+    When I remember this page
+    And I go back
+    Then the note is headed "Budget review"
+    And it is still the same page
+    When I press "Edit"
+    Then the address carries the order "title"
+
+  # Without the script the page is loaded whole, so the front page's links are
+  # the server's both ways.
+  Scenario: The front page's links follow a search made beside it
+    Given the notebook has a front page linking "Meeting notes"
+    And I open the notebook on a desktop
+    When I search for "budget"
+    Then I do not see a row for "Reading list"
+    And the front page's link carries the search "budget"
+
+  # The search replaces the front page with the server's copy, for its links.
+  @scripted
+  Scenario: A search leaves the front page's section unfolded
+    Given the notebook has a front page linking "Meeting notes"
+    And I open the notebook on a desktop
+    When I press the summary of the section
+    And I search for "budget"
+    Then the front page's link carries the search "budget"
+    And the section is unfolded
+
+  @scripted
+  Scenario: Escape on a note opened from a search clears the field and stays
+    Given the browser notes what the keys press
+    And I open "/nb/default?q=budget" on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I hit the Escape key
+    Then the field named "q" holds ""
+    And no key pressed anything
+    And the note is headed "Budget review"
+
   # The margin goes with the pane it was in, and the page that comes back has
   # to bring its own.
   @scripted

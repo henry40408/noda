@@ -380,10 +380,12 @@ waits for a running `sync`. A second signal stops the waiting.
 <summary>The order chips, links, whose day a date is, two people editing at once, and why a stop waits</summary>
 
 Under the search field are four order chips — the default `slug` order and the three `--sort`
-accepts. Pressing the one in force reverses it, like `-r`. The order rides in the address
-(`?sort=updated`); the default writes nothing. Ordered by `created` or `updated`, the rows are
-cut into runs by month, with the pinned notes first. A reversed order reverses the runs too, as
-`-r` reverses pins, so the pinned notes come last.
+accepts. Pressing the one in force reverses it, like `-r`. The search and the order ride in the
+address (`?q=budget&sort=updated`); a default writes nothing. A note opened from the listing
+keeps them (`/nb/work/n/<id>?sort=updated`): an edit returns to the note with them, and the way
+back and a delete to the listing you were reading. Ordered by `created` or `updated`, the rows
+are cut into runs by month, with the pinned notes first. A reversed order reverses the runs
+too, as `-r` reverses pins, so the pinned notes come last.
 
 A relative link to another note opens that note, and a bare `https://` address is a link too. A
 link off the notebook opens in a new tab and is sent no referrer, since the address holds a note

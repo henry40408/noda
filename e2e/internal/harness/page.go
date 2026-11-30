@@ -40,6 +40,22 @@ func (p Page) Searched() (string, bool, error) {
 	return query.Get("q"), query.Has("q"), nil
 }
 
+// Ordered is the address's sort parameter, empty for the default order.
+func (p Page) Ordered() (string, error) {
+	current, err := p.Browser.URL()
+	if err != nil {
+		return "", err
+	}
+	return current.Query().Get("sort"), nil
+}
+
+// FrontPageSearch is the q parameter of the first link of the front page shown
+// beside the listing; absent when there is no such link or it carries none.
+func (p Page) FrontPageSearch() (string, bool, error) {
+	return p.optionalText(`const link = document.querySelector('.pane.read .body a');
+		return link && new URL(link.href).searchParams.get('q');`)
+}
+
 // Rows is every visible row's text, in one round trip so a navigation between
 // finding and reading cannot go stale. The visibility filter is required: the
 // listing carries every note and hides the excluded ones, and innerText falls

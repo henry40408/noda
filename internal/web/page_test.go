@@ -195,8 +195,8 @@ func TestListingHiddenRowsKeepAnUnmarkedTitle(t *testing.T) {
 	}, Asked: Asked{Typed: "budget", Terms: []string{"budget"}}}
 	got := ListingPane(list)
 	shows(t, got,
-		`<a class="row `+hueClass("01aaaaaa")+`" href="/nb/work/n/01aaaaaa">`, `<mark>Budget</mark> plan`,
-		`<a class="row `+hueClass("02bbbbbb")+`" hidden href="/nb/work/n/02bbbbbb">`, `<span class="title">Budget old</span>`,
+		`<a class="row `+hueClass("01aaaaaa")+`" href="/nb/work/n/01aaaaaa?q=budget">`, `<mark>Budget</mark> plan`,
+		`<a class="row `+hueClass("02bbbbbb")+`" hidden href="/nb/work/n/02bbbbbb?q=budget">`, `<span class="title">Budget old</span>`,
 		`<span class="count">1 of 2</span>`)
 }
 
