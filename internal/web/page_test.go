@@ -791,8 +791,9 @@ func TestNotePageAndPaneDiffer(t *testing.T) {
 	page, pane := NotePage("work", aReading(), "1 to pull"), NotePane("work", aReading())
 	shows(t, page, "<!doctype html>", `class="app split at-note"`, `<div class="foot rail">`,
 		`<a class="drift" href="/nb/work/status" aria-label="Status: 1 to pull" data-key="gs" data-does="Status">`,
-		`<section class="pane index">`, AssetPanes.Href(), AssetStamps.Href(), AssetSending.Href(), AssetKeys.Href())
-	omits(t, page, "indexed", `class="sortbar"`, `<div class="empty">`, AssetListing.Href())
+		`<section class="pane index">`,
+		AssetListing.Href(), AssetPanes.Href(), AssetStamps.Href(), AssetSending.Href(), AssetKeys.Href())
+	omits(t, page, "indexed", `class="sortbar"`, `<div class="empty">`)
 	shows(t, pane, "<title>Budget review — noda</title><section class=\"pane read\">", `<aside class="margin">`)
 	omits(t, pane, "<!doctype html>", `class="drift"`, `<section class="pane index">`, `class="foot rail"`)
 }

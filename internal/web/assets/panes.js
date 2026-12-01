@@ -73,10 +73,15 @@
     asking = false;
     // A column that never arrives is the scriptless layout, which works.
     if (!sent || box.firstElementChild) return;
+    // A search sent meanwhile: these rows answer the address it replaced.
+    if (search !== location.search) return bring();
     // A page loaded on its note was sent with an empty field: the address's
     // search goes into it, unless something has been typed meanwhile.
     const field = app.querySelector(".index form.searchbar input[name=q]");
-    column(sent, search, !!field && !field.value);
+    const typed = !!field && !!field.value;
+    column(sent, search, !typed);
+    // What was typed had no rows to filter until now.
+    if (typed) field.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
   // The index column, as the server now has it. The input is never replaced,
@@ -285,20 +290,33 @@
     // Every field, as the form would submit: it also holds the order, which a
     // URL built from `q` alone would silently drop. An empty search is left out
     // of the address, as a default order is.
-    const fields = new URLSearchParams(new FormData(form));
+    // Until the column arrives a note page's form holds no order; the address
+    // does.
+    const arrived = app.querySelector(".index main.rows").firstElementChild;
+    const fields = new URLSearchParams(arrived ? "" : location.search);
+    for (const [name, value] of new FormData(form)) fields.set(name, value);
     if (!fields.get("q")) fields.delete("q");
     const query = String(fields);
     relist(query && "?" + query);
   });
 
-  // The order chips.
+  // The order chips, and "Clear the search".
   app.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
-    const chip = event.target.closest(".index form.searchbar .sortbar a");
-    if (!chip || !book()) return;
+    const link = event.target.closest(
+      ".index form.searchbar .sortbar a,.index main.rows .empty a");
+    if (!link || !book()) return;
     event.preventDefault();
-    relist(chip.search);
+    if (link.closest(".empty")) {
+      // The rows' answer leaves the field as it is, so it is emptied here.
+      const field = app.querySelector(".index form.searchbar input[name=q]");
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      // A search only typed was never asked of the server.
+      if (!new URLSearchParams(location.search).get("q")) return;
+    }
+    relist(link.search);
   });
 
   app.addEventListener("click", (event) => {

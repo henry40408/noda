@@ -279,6 +279,15 @@
     const field = app.querySelector("form.searchbar input[name=q]");
     return field && visible(field) ? field : null;
   };
+  // A search the server answered is in the address.
+  const searched = () => !!new URLSearchParams(location.search).get("q");
+  // Emptied, and a search in the address is asked of the server again, for
+  // everything.
+  const clear = (field) => {
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    if (searched()) field.form.requestSubmit();
+  };
   const escape = (event, target) => {
     if (prefix) return forget();
     if (typing(target)) {
@@ -286,8 +295,7 @@
       // would, Firefox does not, and the card promises it.
       if (target.type === "search" && target.value) {
         event.preventDefault();
-        target.value = "";
-        return target.dispatchEvent(new Event("input", { bubbles: true }));
+        return clear(target);
       }
       return target.blur();
     }
@@ -296,13 +304,9 @@
       if (here) return here.focus();
     }
     const field = search();
-    if (field && field.value) {
-      field.value = "";
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-      // Asked of the server (it is in the address): ask again, for everything.
-      if (new URLSearchParams(location.search).get("q")) field.form.requestSubmit();
-      return;
-    }
+    // By hand, or by its own cross, the field can be empty with the search
+    // still in force.
+    if (field && (field.value || searched())) return clear(field);
     const out = control("Escape");
     if (out) {
       event.preventDefault();

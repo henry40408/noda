@@ -57,7 +57,8 @@ func registerNotebookSteps(scenario *godog.ScenarioContext, w *world) {
 	scenario.Step(`^the browser can hold back an answer$`, func() error {
 		return w.browser.BeforeEveryPage(`const fetched = window.fetch;
 			window.heldBack = [];
-			window.holdNext = false;
+			window.holdNext = sessionStorage.getItem('holdNext') === 'yes';
+			sessionStorage.removeItem('holdNext');
 			window.fetch = (url, init) => {
 				const kind = init && init.headers && init.headers['x-noda-fragment'];
 				if (!window.holdNext || !['read', 'index', 'screen'].includes(kind)) return fetched(url, init);
@@ -69,6 +70,22 @@ func registerNotebookSteps(scenario *godog.ScenarioContext, w *world) {
 	})
 	scenario.Step(`^the next answer to a press is held back$`, func() error {
 		_, err := harness.Eval[bool](w.browser, `window.holdNext = true`)
+		return err
+	})
+	// For what a page asks for as it loads, before a scenario can speak to it.
+	scenario.Step(`^the next page's first answer is held back$`, func() error {
+		_, err := harness.Eval[bool](w.browser, `sessionStorage.setItem('holdNext', 'yes'), true`)
+		return err
+	})
+	scenario.Step(`^the first held answer arrives$`, func() error {
+		released, err := harness.Eval[bool](w.browser, `(function() {
+			const send = window.heldBack.shift();
+			if (send) send();
+			return !!send;
+		})()`)
+		if err == nil && !released {
+			return fmt.Errorf("no answer was held back, so nothing was overtaken")
+		}
 		return err
 	})
 	scenario.Step(`^the held answer arrives$`, func() error {
