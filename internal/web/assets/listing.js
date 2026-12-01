@@ -35,7 +35,6 @@
     total = notes.length;
   };
   look();
-  if (!total) return;
 
   const FIELDS = ["tag", "title", "id", "pinned", "text"];
 
@@ -199,6 +198,8 @@
   };
 
   const apply = () => {
+    // No rows: an empty notebook, or the column beside a note still on its way.
+    if (!total) return;
     // The complaint was about the URL's query, which the field no longer holds.
     if (problem) problem.hidden = true;
 

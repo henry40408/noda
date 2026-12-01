@@ -8,6 +8,15 @@
     return form ? form.getAttribute("action") : null;
   };
 
+  // As the router tells them apart: only `/nb/<book>/n/<id>` names a note. The
+  // address says so before the classes do, which wait for the answer.
+  const noted = () => /\/n\/[^/]+$/.test(location.pathname);
+
+  const show = (note) => {
+    app.classList.toggle("at-note", note);
+    app.classList.toggle("at-list", !note);
+  };
+
   // A pane is aria-busy while its answer is on the way. The
   // stylesheet draws that only after 150ms, so a fast answer shows nothing.
   const busy = (selector, on) => {
@@ -22,9 +31,13 @@
   // note's address.
   let turn = 0;
 
-  // How the rows were last asked for, so they can be asked for
-  // again after a write made in place.
-  let listed = app.classList.contains("at-list") ? location.pathname + location.search : null;
+  // The query of the rows on screen, so back knows when to ask for others, and a
+  // count of requests for them, so a later one overtakes an earlier.
+  let listed = location.search;
+  let asks = 0;
+
+  // The path the reading pane was fetched for.
+  let shown = location.pathname;
 
   // The address the screen answers to, fragment left out. A press on a footnote
   // moves only the fragment and fires `popstate` all the same, by which time the
@@ -35,30 +48,40 @@
     answered = location.pathname + location.search;
   };
 
+  // A region of the page at this address, parsed; null when it cannot be had.
+  const ask = async (where, region) => {
+    try {
+      const answer = await fetch(where, {
+        headers: { accept: "text/html", "x-noda-fragment": region },
+      });
+      if (!answer.ok) return null;
+      return new DOMParser().parseFromString(await answer.text(), "text/html");
+    } catch {
+      return null;
+    }
+  };
+
   let asking = false;
   const bring = async () => {
     if (!wide.matches || !app.classList.contains("at-note")) return;
     app.classList.add("indexed");
     const box = app.querySelector(".index main.rows");
-    const where = book();
-    if (!box || box.firstElementChild || asking || !where) return;
+    if (!box || box.firstElementChild || asking || !book()) return;
     asking = true;
-    let text;
-    try {
-      const answer = await fetch(where, {
-        headers: { accept: "text/html", "x-noda-fragment": "index" },
-      });
-      if (!answer.ok) return;
-      text = await answer.text();
-    } catch {
-      // A column that never arrives is the scriptless layout, which works.
-      return;
-    } finally {
-      asking = false;
-    }
-    const sent = new DOMParser().parseFromString(text, "text/html");
-    if (box.firstElementChild) return;
-    column(sent, false);
+    const search = location.search;
+    const sent = await ask(book() + search, "index");
+    asking = false;
+    // A column that never arrives is the scriptless layout, which works.
+    if (!sent || box.firstElementChild) return;
+    // A search sent meanwhile: these rows answer the address it replaced.
+    if (search !== location.search) return bring();
+    // A page loaded on its note was sent with an empty field: the address's
+    // search goes into it, unless something has been typed meanwhile.
+    const field = app.querySelector(".index form.searchbar input[name=q]");
+    const typed = !!field && !!field.value;
+    column(sent, search, !typed);
+    // What was typed had no rows to filter until now.
+    if (typed) field.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
   // The index column, as the server now has it. The input is never replaced,
@@ -67,7 +90,7 @@
   // `retype`: the server may set the field — true when the address changed
   // under the reader, false when they just typed, so keystrokes made in flight
   // survive.
-  const column = (sent, retype) => {
+  const column = (sent, search, retype) => {
     const box = app.querySelector(".index main.rows");
     const rows = sent.querySelector("main.rows");
     if (!box || !rows) return false;
@@ -76,6 +99,7 @@
     const chips = () => [...app.querySelectorAll(".index .sortbar a")];
     const held = chips().indexOf(document.activeElement);
     box.replaceChildren(...rows.childNodes);
+    listed = search;
 
     const here = app.querySelector(".index .topbar .count");
     const count = sent.querySelector(".index .topbar .count");
@@ -103,11 +127,17 @@
   // Off the address, so it is right after a swap and after a hard load. The
   // row's `pathname`, not its `href` attribute: the attribute holds the
   // notebook's name as written, and the address is percent-encoded.
+  //
+  // Beside a note the order chips and "Clear the search", sent as the listing's,
+  // are pointed at it too: a press, in this tab or a new one, keeps the note.
   const mark = () => {
     const at = location.pathname;
     for (const row of app.querySelectorAll(".index main.rows a.row")) {
       row.classList.toggle("here", row.pathname === at);
     }
+    if (!noted()) return;
+    const links = app.querySelectorAll(".index .sortbar a, .index main.rows .empty a");
+    for (const link of links) link.pathname = at;
   };
 
   // The address is pushed on the press, before the fetch, as a navigation
@@ -138,9 +168,9 @@
     const next = sent.querySelector(".pane.read");
     if (!next) return location.replace(href);
     app.querySelector(".pane.read").replaceWith(next);
+    shown = location.pathname;
     document.title = sent.title;
-    app.classList.remove("at-list");
-    app.classList.add("at-note");
+    show(true);
     mark();
     // The pane is a new element, so `BESIDE` and `STAMPS` must look again.
     app.dispatchEvent(new CustomEvent("noda:read"));
@@ -148,6 +178,10 @@
 
   // Both panes in one round trip, so the screen never half-arrives.
   const screen = async (href) => {
+    const mine = ++turn;
+    const search = location.search;
+    // An order still on its way has just been overtaken.
+    busy(".pane.index", false);
     let text;
     try {
       const answer = await fetch(href, {
@@ -159,87 +193,130 @@
       // A reload asks the same question the scriptless way.
       return location.reload();
     }
+    if (mine !== turn) return;
     const sent = new DOMParser().parseFromString(text, "text/html");
     const read = sent.querySelector(".pane.read");
-    if (!read || !column(sent, true)) return location.reload();
-    listed = href;
+    if (!read || !column(sent, search, true)) return location.reload();
+    shown = location.pathname;
     app.querySelector(".pane.read").replaceWith(read);
     document.title = sent.title;
-    app.classList.remove("at-note");
-    app.classList.add("at-list");
+    show(false);
     mark();
     app.dispatchEvent(new CustomEvent("noda:read"));
   };
 
-  // Sending the search and choosing an order. Pushes first for `swap`'s reason;
-  // failures go where a scriptless press would. Wide, the front page is on screen
-  // beside the rows and its links carry both, so it is asked for with them.
-  const relist = async (where) => {
+  // A newer copy of the page being read keeps the reader's place; another page,
+  // one whose own answer was overtaken, starts at its top.
+  const place = (sent) => {
+    const next = sent.querySelector(".pane.read");
+    if (!next) return;
+    if (shown === location.pathname) {
+      app.dispatchEvent(new CustomEvent("noda:reread", { detail: next }));
+      return;
+    }
+    shown = location.pathname;
+    app.querySelector(".pane.read").replaceWith(next);
+    document.title = sent.title;
+    app.dispatchEvent(new CustomEvent("noda:read"));
+  };
+
+  // Sending the search and choosing an order. The rows change and what is being
+  // read stays, under an address with the new query. That is asked for again when
+  // its links are on screen to carry the query: the open note, or, wide, the
+  // front page. Pushes first for `swap`'s reason; failures go where a scriptless
+  // press would.
+  const relist = async (search) => {
+    const onNote = noted();
+    const rows = book() + search;
+    const where = onNote ? location.pathname + search : rows;
     push(where);
-    listed = where;
+    asks++;
     const mine = ++turn;
     // The same, for a note still on its way.
     busy(".pane.read", false);
     busy(".pane.index", true);
-    let text;
-    try {
-      const answer = await fetch(where, {
-        headers: { accept: "text/html", "x-noda-fragment": wide.matches ? "screen" : "index" },
-      });
-      if (!answer.ok) return location.replace(where);
-      text = await answer.text();
-    } catch {
-      return location.replace(where);
-    }
-    const sent = new DOMParser().parseFromString(text, "text/html");
+    const [list, note] = await Promise.all([
+      ask(rows, !onNote && wide.matches ? "screen" : "index"),
+      onNote ? ask(where, "read") : null,
+    ]);
     if (mine !== turn) return;
     busy(".pane.index", false);
+    const read = onNote ? note : list;
     // `false`: keep keystrokes typed in flight; an order press leaves the field.
-    if (!column(sent, false)) return location.replace(where);
-    const front = sent.querySelector(".pane.read");
-    if (front) app.dispatchEvent(new CustomEvent("noda:reread", { detail: front }));
+    if (!read || !list || !column(list, search, false)) return location.replace(where);
+    show(onNote);
+    place(read);
   };
 
-  // A write made in place (a pin) can reorder the rows. sending.js
-  // says so, and the column is asked for again the way it was last asked for.
-  // A failure leaves the rows as they are: stale, not wrong about the note.
-  app.addEventListener("noda:stale", async () => {
-    const where = listed || book();
-    if (!where || !app.classList.contains("indexed")) return;
-    try {
-      const answer = await fetch(where, {
-        headers: { accept: "text/html", "x-noda-fragment": "index" },
-      });
-      if (answer.ok) column(new DOMParser().parseFromString(await answer.text(), "text/html"), false);
-    } catch {}
+  // The rows alone, for the address as it is. A failure leaves them as they are:
+  // stale, not wrong about the note.
+  const refresh = async (retype) => {
+    const mine = ++asks;
+    const search = location.search;
+    const sent = await ask(book() + search, "index");
+    if (sent && mine === asks && search === location.search) column(sent, search, retype);
+  };
+
+  // The note on screen, read again for the address as it is: its links change
+  // and the reader stays where they were.
+  const renew = async () => {
+    const mine = ++turn;
+    const where = location.pathname + location.search;
+    mark();
+    busy(".pane.index", false);
+    busy(".pane.read", false);
+    const sent = await ask(where, "read");
+    if (mine !== turn) return;
+    if (!sent) return location.replace(where);
+    show(true);
+    place(sent);
+  };
+
+  // A write made in place (a pin) can reorder the rows. The note is read again
+  // when the write's answer found its pane gone (sending.js says so), or when
+  // another answer, perhaps from before the write, is still on its way.
+  app.addEventListener("noda:stale", (event) => {
+    if (!book()) return;
+    if (app.classList.contains("indexed")) refresh(false);
+    const coming = app.querySelector(".pane[aria-busy]");
+    if (noted() && (event.detail || coming)) renew();
   });
 
-  // Only on the listing screen: on a note page ⏎ in this form is the way *to*
-  // the listing, and answering in place would keep the note on screen.
   app.addEventListener("submit", (event) => {
     if (event.defaultPrevented) return;
     const form = event.target.closest(".index form.searchbar");
-    if (!form || !app.classList.contains("at-list")) return;
-    const field = form.querySelector("input[name=q]");
-    const action = form.getAttribute("action");
-    if (!field || !action) return;
+    if (!form || !book() || !form.querySelector("input[name=q]")) return;
     event.preventDefault();
     // Every field, as the form would submit: it also holds the order, which a
-    // URL built from `q` alone would silently drop.
-    const where = action + "?" + new URLSearchParams(new FormData(form));
-    relist(where);
+    // URL built from `q` alone would silently drop. An empty search is left out
+    // of the address, as a default order is.
+    // Until the column arrives a note page's form holds no order; the address
+    // does.
+    const arrived = app.querySelector(".index main.rows").firstElementChild;
+    const fields = new URLSearchParams(arrived ? "" : location.search);
+    for (const [name, value] of new FormData(form)) fields.set(name, value);
+    if (!fields.get("q")) fields.delete("q");
+    const query = String(fields);
+    relist(query && "?" + query);
   });
 
-  // The order chips, on the listing screen only for the same reason.
+  // The order chips, and "Clear the search".
   app.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
-    const chip = event.target.closest(".index form.searchbar .sortbar a");
-    if (!chip || !app.classList.contains("at-list")) return;
-    const href = chip.getAttribute("href");
-    if (!href) return;
+    const link = event.target.closest(
+      ".index form.searchbar .sortbar a,.index main.rows .empty a");
+    if (!link || !book()) return;
     event.preventDefault();
-    relist(href);
+    if (link.closest(".empty")) {
+      // The rows' answer leaves the field as it is, so it is emptied here.
+      const field = app.querySelector(".index form.searchbar input[name=q]");
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      // A search only typed was never asked of the server.
+      if (!new URLSearchParams(location.search).get("q")) return;
+    }
+    relist(link.search);
   });
 
   app.addEventListener("click", (event) => {
@@ -261,10 +338,13 @@
     answered = now;
     // Below the breakpoint nothing was pushed, so this history is not ours.
     if (!wide.matches) return location.reload();
-    const at = location.pathname;
-    // As the router tells them apart: only `/nb/<book>/n/<id>` names a note.
-    if (/\/n\/[^/]+$/.test(at)) return swap(at + location.search, false);
-    screen(at + location.search);
+    asks++;
+    const where = location.pathname + location.search;
+    if (!noted()) return screen(where);
+    if (location.pathname === shown) renew();
+    else swap(where, false);
+    // The rows beside it, when the address asks for another listing.
+    if (location.search !== listed) refresh(true);
   });
 
   wide.addEventListener("change", bring);

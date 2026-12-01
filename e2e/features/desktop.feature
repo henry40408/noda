@@ -213,15 +213,232 @@ Feature: The same pages on a wider screen
     And the section is unfolded
 
   @scripted
-  Scenario: Escape on a note opened from a search clears the field and stays
-    Given the browser notes what the keys press
-    And I open "/nb/default?q=budget" on a desktop
+  Scenario: Escape on a note opened from a search clears it and keeps the note
+    Given I open "/nb/default?q=budget" on a desktop
     When I press "Budget review"
     Then the note is headed "Budget review"
-    When I hit the Escape key
-    Then the field named "q" holds ""
-    And no key pressed anything
+    When I remember this page
+    And I hit the Escape key
+    Then I see a row for "Reading list"
+    And the field named "q" holds ""
+    And the address carries no search
     And the note is headed "Budget review"
+    And the listing marks "Budget review"
+    And it is still the same page
+
+  # Enter leaves the focus in the field, so this is the Escape that follows a
+  # search. The rows come back before the server answers; the address is what
+  # shows the search is gone.
+  @scripted
+  Scenario: Escape in the search field clears a search sent beside a note
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I search for "again"
+    Then no pane is waiting for an answer
+    And I do not see a row for "Reading list"
+    When I remember this page
+    And I hit the Escape key
+    Then I see a row for "Reading list"
+    And the field named "q" holds ""
+    And the address carries no search
+    And the note is headed "Budget review"
+    And it is still the same page
+
+  # The field can be emptied by hand, or by the browser's own cross, while the
+  # address still holds the search. The first Escape leaves the field.
+  @scripted
+  Scenario: Escape clears a search whose field was already emptied
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I search for "again"
+    Then no pane is waiting for an answer
+    When I type "" into the search field
+    And I hit the Escape key
+    And I hit the Escape key
+    Then I see a row for "Reading list"
+    And the address carries no search
+    And the note is headed "Budget review"
+
+  # The second press reverses the order the first one chose, so it waits for the
+  # first answer: until then the chip still says what it did before.
+  @scripted
+  Scenario: An order pressed beside a note keeps the note
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I remember this page
+    And I press the order "title"
+    Then no pane is waiting for an answer
+    When I press the order "title"
+    Then the first row is "Reading list"
+    And the listing marks "Budget review"
+    And the note is headed "Budget review"
+    And it is still the same page
+    When I press "Edit"
+    Then the address carries the order "title"
+
+  # The note need not be among what was searched for: it stays beside rows that
+  # do not include it. "again" is only in a body, so its row is the server's.
+  @scripted
+  Scenario: A search sent beside a note keeps the note
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I remember this page
+    And I search for "again"
+    Then no pane is waiting for an answer
+    And I see a row for "Meeting notes"
+    And I do not see a row for "Reading list"
+    And I do not see a row for "Budget review"
+    And the note is headed "Budget review"
+    And the address carries the search "again"
+    And it is still the same page
+
+  @scripted
+  Scenario: A note's page loaded again brings the listing its address asks for
+    Given I open "/nb/default?q=budget&sort=title&r=1" on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I reload the page
+    Then the note is headed "Budget review"
+    And the field named "q" holds "budget"
+    And the first row is "Meeting notes"
+    And I do not see a row for "Reading list"
+    And the listing marks "Budget review"
+
+  @scripted
+  Scenario: Going back beside a note undoes a search
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I search for "book"
+    Then no pane is waiting for an answer
+    And I do not see a row for "Meeting notes"
+    When I remember this page
+    And I go back
+    Then I see a row for "Meeting notes"
+    And the field named "q" holds ""
+    And the address carries no search
+    And the note is headed "Budget review"
+    And it is still the same page
+
+  @scripted
+  Scenario: A search beside a note leaves its section unfolded
+    Given the notebook holds a note "Folded away" saying:
+      """
+      <details>
+      <summary>More</summary>
+
+      The hidden part.
+
+      </details>
+      """
+    And I open the notebook on a desktop
+    When I press "Folded away"
+    And I press the summary of the section
+    And I remember this page
+    And I search for "hidden"
+    Then the address carries the search "hidden"
+    And no pane is waiting for an answer
+    And the section is unfolded
+    When I go back
+    Then the note's link "Edit" carries no search
+    And the section is unfolded
+    And it is still the same page
+
+  @scripted
+  Scenario: Clearing a search that found nothing keeps the note
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I search for "zzzz"
+    Then no pane is waiting for an answer
+    When I remember this page
+    And I press "Clear the search"
+    Then I see a row for "Reading list"
+    And the field named "q" holds ""
+    And the address carries no search
+    And the note is headed "Budget review"
+    And the listing marks "Budget review"
+    And it is still the same page
+
+  # Nothing was sent, so there is nothing to ask the server for.
+  @scripted
+  Scenario: Clearing a search that was only typed keeps the page
+    Given I open the notebook on a desktop
+    And I remember this page
+    When I type "zzzz" into the search field
+    And I press "Clear the search"
+    Then I see a row for "Reading list"
+    And the field named "q" holds ""
+    And the address carries no search
+    And it is still the same page
+
+  # A note's page loaded on its own is sent without rows, so the filter has to
+  # take the ones the script fetches.
+  @scripted
+  Scenario: Typing filters the listing beside a note loaded again
+    Given I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When I reload the page
+    Then I see a row for "Reading list"
+    When I type "budget" into the search field
+    Then I do not see a row for "Reading list"
+    And I see a row for "Budget review"
+
+  @scripted
+  Scenario: What is typed before the listing arrives filters it
+    Given the browser can hold back an answer
+    And I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When the next page's first answer is held back
+    And I reload the page
+    And I type "budget" into the search field
+    And the held answer arrives
+    Then I see a row for "Budget review"
+    And I do not see a row for "Reading list"
+
+  # The listing beside a note loaded on its own arrives after the page, and a key
+  # can beat it there: it was asked for under a search the address has since
+  # lost, and until it lands the form holds no order.
+  @scripted
+  Scenario: Escape before the listing arrives clears the search and keeps the order
+    Given the browser can hold back an answer
+    And I open "/nb/default?q=budget&sort=title&r=1" on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When the next page's first answer is held back
+    And I reload the page
+    And the next answer to a press is held back
+    And I hit the Escape key
+    And the first held answer arrives
+    Then I see a row for "Reading list"
+    And the field named "q" holds ""
+    And the address carries no search
+    And the address carries the order "title"
+    When the held answer arrives
+    Then no pane is waiting for an answer
+    And the field named "q" holds ""
+
+  # The order reads the note again while the pin is still on its way, so the
+  # pin's answer finds its pane gone.
+  @scripted
+  Scenario: A pin overtaken by an order still shows on the note
+    Given the browser can hold back an answer
+    And I open the notebook on a desktop
+    When I press "Budget review"
+    Then the note is headed "Budget review"
+    When the next answer to a press is held back
+    And I submit "Pin"
+    And I press the order "title"
+    Then no pane is waiting for an answer
+    When the held answer arrives
+    Then the page says "Unpin"
+    And the listing has the heading "Pinned"
 
   # The margin goes with the pane it was in, and the page that comes back has
   # to bring its own.

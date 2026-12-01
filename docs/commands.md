@@ -383,7 +383,8 @@ Under the search field are four order chips — the default `slug` order and the
 accepts. Pressing the one in force reverses it, like `-r`. The search and the order ride in the
 address (`?q=budget&sort=updated`); a default writes nothing. A note opened from the listing
 keeps them (`/nb/work/n/<id>?sort=updated`): an edit returns to the note with them, and the way
-back and a delete to the listing you were reading. Ordered by `created` or `updated`, the rows
+back and a delete to the listing you were reading. With the listing beside the note, a search
+or an order there keeps the note open. Ordered by `created` or `updated`, the rows
 are cut into runs by month, with the pinned notes first. A reversed order reverses the runs
 too, as `-r` reverses pins, so the pinned notes come last.
 

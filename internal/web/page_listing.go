@@ -646,9 +646,10 @@ func NotePage(book string, reading Reading, drift string) string {
 	// No "indexed": the index pane is sent empty, since a listing is ~290 bytes
 	// a note (half a megabyte at two thousand) and none of it is drawn below
 	// 1024px. The panes script fetches it where the column shows. No order
-	// either: 450 bytes of a control over no rows.
+	// either: 450 bytes of a control over no rows. The filter script is sent
+	// all the same: it takes the rows once they are there.
 	return scripted(noteTitle(reading), "split at-note",
-		[]Asset{AssetPanes, AssetStamps, AssetSending, AssetKeys},
+		[]Asset{AssetListing, AssetPanes, AssetStamps, AssetSending, AssetKeys},
 		indexPane(indexParts{book: book, drift: drift})+readPane(book, reading)+rail(book, drift, atNotes))
 }
 
