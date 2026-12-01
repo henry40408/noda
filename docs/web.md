@@ -44,7 +44,8 @@ It carries the `Host` and `Origin` it decided on.
 
 Every notebook is named in the URL — `/nb/work` for the listing, `/nb/work/n/k3f9m2p1` for a
 note — so the terminal's active-notebook pointer never changes what a tab shows. A note's slug
-and any prefix of its id redirect to the id, so a bookmark survives a retitle.
+and any prefix of its id redirect to the id, so a bookmark survives a retitle. The listing's
+search and order are the query, on the listing and on a note alike ([The listing](#the-listing)).
 
 **The front page lists the notebooks**, without the rail. A row is `noda status` in a few
 words: the name (a link to the notebook), what it holds, the day it was last committed to, and
@@ -223,6 +224,14 @@ pressing the one in force reverses it, like `-r`. Switching order drops the reve
 order has a direction it means first. They are plain links, so they work without scripts. The
 order rides in the address (`/nb/work?sort=updated`, `&r=1` for reversed), and the default writes
 nothing. The search form carries the order in hidden inputs, and the chips carry the query.
+
+**A note's address keeps the search and the order** (`/nb/work/n/<id>?q=budget&sort=updated`).
+The rows, the links to other notes (in a body, in the README and under "Linked from"), the way
+back, the note's actions and their forms all carry them, so an edit returns to the note as it was
+being read, and a delete to the listing without it. So does the redirect from a slug. A tag on a
+note replaces the search and keeps the order, and "Clear the search" does the same with nothing.
+The rail's places carry neither: "Notes" is the way to the whole listing in its default order,
+and a new note opens without them. The tags, todo and files screens do not keep them.
 
 **Under the search field, how it grouped your query**, at every width: `tag:work OR tag:q3
 budget` draws as two pills, `tag:work or tag:q3` and `budget`, joined by `and`.
@@ -439,7 +448,8 @@ unconverted, not wrong.
 header (`read`, `index`, `screen` or `news`), and the server sends that region from the same
 function that builds the whole page: 5,757 bytes down to 2,452 for a note, 3,243 to 1,173 for a
 network-screen poll, and 5,510 to 3,089 for a search from the listing (the address still gets the
-query, so back works), against the same five notes. The search box in a note page's index column is left
+query, so back works), against the same five notes. On a two-pane screen a search or an order
+asks for `screen`, since the front page's links carry both. The search box in a note page's index column is left
 alone, since ⏎ there means going to the listing. The part is a substring of the page (the page
 tests assert it), and the whole page is always a correct answer: no header, or a name the server
 does not know, gets the page, and every fetch picks the element it wants out of whatever arrives.

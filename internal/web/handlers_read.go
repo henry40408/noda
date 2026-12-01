@@ -115,7 +115,7 @@ func (s *Server) front(r *http.Request) (answer, error) {
 // frontPage is the notebook's README.md rendered for the pane beside the
 // listing; nil gets the invitation. Sent on every listing but drawn only above
 // 1024px: a couple of kilobytes against hundreds of rows.
-func frontPage(opened *notebook.Notebook, book string) (*string, error) {
+func frontPage(opened *notebook.Notebook, book string, view View) (*string, error) {
 	text, err := os.ReadFile(filepath.Join(opened.Path, notebook.ReadmeFile))
 	if err != nil {
 		return nil, nil
@@ -124,18 +124,15 @@ func frontPage(opened *notebook.Notebook, book string) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
+	around.View = view
 	rendered := Body(string(text), around)
 	return &rendered, nil
 }
 
 func (s *Server) listing(r *http.Request) (answer, error) {
 	book := r.PathValue("book")
-	typed := parameter(r.URL.RawQuery, "q")
-	// An unknown sort is the default rather than an error: links write it, so
-	// anything else is a hand-edited address. r is a checkbox: present means
-	// yes.
-	sorted, _ := cmd.SortNamed(parameter(r.URL.RawQuery, "sort"))
-	order := Order{Sort: sorted, Reversed: parameter(r.URL.RawQuery, "r") != ""}
+	view := viewOf(r.URL.RawQuery)
+	typed, order := view.Typed, view.Order
 	// A search swaps just the column; going back needs the front page too.
 	column := fragmentIndex.wanted(r)
 	screen := fragmentScreen.wanted(r)
@@ -165,7 +162,7 @@ func (s *Server) listing(r *http.Request) (answer, error) {
 	}
 	var front *string
 	if !column {
-		if front, err = frontPage(opened, book); err != nil {
+		if front, err = frontPage(opened, book, view); err != nil {
 			return nil, err
 		}
 	}
@@ -216,6 +213,7 @@ type located struct {
 	opened *notebook.Notebook
 	id     string
 	slug   string
+	view   View
 	other  answer
 }
 
@@ -227,15 +225,21 @@ type located struct {
 func (at located) about() About {
 	parsed, _, err := readNote(at.opened, at.id, at.slug)
 	if err != nil {
-		return About{ID: at.id, Slug: at.slug, Title: at.id}
+		return at.titled(at.id)
 	}
-	return About{ID: at.id, Slug: at.slug, Title: parsed.Title}
+	return at.titled(parsed.Title)
+}
+
+// titled is the same, for a caller that has the title already.
+func (at located) titled(title string) About {
+	return About{ID: at.id, Slug: at.slug, Title: title, View: at.view}
 }
 
 // aim finds the note a key names. tail is what follows the id in the address a
 // slug or prefix redirects to.
 func (s *Server) aim(r *http.Request, tail string) (located, error) {
 	book, key := r.PathValue("book"), r.PathValue("key")
+	view := viewOf(r.URL.RawQuery)
 	opened, found, err := s.openNotebook(workContext(r), book)
 	if err != nil {
 		return located{}, err
@@ -248,9 +252,9 @@ func (s *Server) aim(r *http.Request, tail string) (located, error) {
 		return located{other: missingNote(book, key)}, nil
 	}
 	if key != resolved.ID {
-		return located{other: elsewhere("/nb/" + book + "/n/" + resolved.ID + tail)}, nil
+		return located{other: elsewhere(view.note(book, resolved.ID, tail))}, nil
 	}
-	return located{opened: opened, id: resolved.ID, slug: resolved.Slug}, nil
+	return located{opened: opened, id: resolved.ID, slug: resolved.Slug, view: view}, nil
 }
 
 func (s *Server) reading(r *http.Request) (answer, error) {
@@ -268,6 +272,7 @@ func (s *Server) reading(r *http.Request) (answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	around.View = at.view
 	// Sent with the note, on the swap too: the margin is part of what the note is.
 	linking, err := s.links.BacklinksToNote(at.opened, at.id)
 	if err != nil {
@@ -276,7 +281,7 @@ func (s *Server) reading(r *http.Request) (answer, error) {
 	shown := Reading{
 		ID: at.id, Slug: at.slug, Title: parsed.Title, Tags: parsed.Tags, Created: parsed.Created,
 		Updated: parsed.Updated, Rendered: Body(parsed.Body, around), Pinned: parsed.IsPinned(),
-		LinkedFrom: rowsOf(linking),
+		LinkedFrom: rowsOf(linking), View: at.view,
 	}
 	if part {
 		return pageOf(NotePane(book, shown)), nil

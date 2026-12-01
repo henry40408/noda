@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/cucumber/godog"
 
@@ -15,6 +16,15 @@ func registerNotebookSteps(scenario *godog.ScenarioContext, w *world) {
 	scenario.Step(`^the notebook holds a note `+quoted+` saying:$`, func(title string, body *godog.DocString) error {
 		_, err := w.server.Run("add", title, "-c", body.Content)
 		return err
+	})
+	scenario.Step(`^the notebook has a front page linking `+quoted+`$`, func(title string) error {
+		return w.server.WriteFrontPage(strings.ReplaceAll(strings.ToLower(title), " ", "-"))
+	})
+	scenario.Step(`^the front page's link carries the search `+quoted+`$`, func(query string) error {
+		return harness.Eventually(fmt.Sprintf("the front page's link to carry the search %q", query), func() (bool, error) {
+			searched, present, err := w.page().FrontPageSearch()
+			return present && searched == query, err
+		})
 	})
 	// What Chrome does with all cookies blocked: reading the storage object
 	// itself throws, as well as using it.

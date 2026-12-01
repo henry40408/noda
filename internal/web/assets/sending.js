@@ -70,6 +70,26 @@
     fresh.forEach((section, i) => (section.open = old[i].open));
   };
 
+  // The server's pane takes the place of the one on screen, and the reader stays
+  // where they were: same sections folded, same scroll, and the focus on the
+  // control in the same place.
+  const reread = (pane, next) => {
+    keepFolds(pane, next);
+    const controls = (within) => [...within.querySelectorAll("a, button, summary")];
+    const held = controls(pane).indexOf(document.activeElement);
+    const tops = [pane.scrollTop, document.scrollingElement.scrollTop];
+    pane.replaceWith(next);
+    next.scrollTop = tops[0];
+    document.scrollingElement.scrollTop = tops[1];
+    const again = controls(next)[held];
+    if (again) again.focus({ preventScroll: true });
+    app.dispatchEvent(new CustomEvent("noda:read"));
+  };
+  // panes.js has a newer copy of what is being read.
+  app.addEventListener("noda:reread", (event) => {
+    reread(app.querySelector(".pane.read"), event.detail);
+  });
+
   const pin = async (form, button) => {
     const pane = button.closest(".pane.read");
     const label = button.querySelector("span");
@@ -94,18 +114,8 @@
     if (!answer.ok) return failed("The server said: " + words(answer, text));
     const next = parse(text).querySelector(".pane.read");
     if (!next) return location.reload();
-    // The server's page replaces the guess. The reader stays where they
-    // were: same sections folded, same scroll, and the focus back on the
-    // button if it was there.
-    keepFolds(pane, next);
-    const held = pane.contains(document.activeElement) && document.activeElement.dataset.key;
-    const tops = [pane.scrollTop, document.scrollingElement.scrollTop];
-    pane.replaceWith(next);
-    next.scrollTop = tops[0];
-    document.scrollingElement.scrollTop = tops[1];
-    const again = held && next.querySelector(`[data-key="${held}"]`);
-    if (again) again.focus();
-    app.dispatchEvent(new CustomEvent("noda:read"));
+    // The server's page replaces the guess.
+    reread(pane, next);
     // A pin moves the row: panes.js asks for the rows again.
     app.dispatchEvent(new CustomEvent("noda:stale"));
   };

@@ -101,10 +101,11 @@ type editParts struct {
 }
 
 func editForm(parts editParts) string {
-	at := parts.about.at(parts.book)
+	at := parts.about.at(parts.book, "")
+	action := parts.about.at(parts.book, "/edit")
 	return formPage(formParts{
 		title: "Edit", backTo: at, backLabel: parts.about.Title, said: parts.said, tall: true, watching: true,
-		form: "<form class=\"write\" method=\"post\" action=\"" + at + "/edit\">" +
+		form: "<form class=\"write\" method=\"post\" action=\"" + escape(action) + "\">" +
 			"<input type=\"hidden\" name=\"fingerprint\" value=\"" + escape(parts.fingerprint) + "\">" + parts.fields +
 			"<div class=\"buttons\">" + submitButton("Save", "Saving…") + cancelLink(at, "Cancel", "") +
 			"<span class=\"filename\"><span class=\"id\">" + escape(parts.about.ID) + "</span>-" + escape(parts.about.Slug) + ".md</span></div></form>",
@@ -163,10 +164,10 @@ func Conflicted(book string, about About, merged, now string) string {
 
 // Renaming is a new title.
 func Renaming(book string, about About, title string, problem *string) string {
-	at := about.at(book)
+	at := about.at(book, "")
 	return formPage(formParts{
 		title: "Rename", backTo: at, backLabel: about.Title, said: refusal(problem),
-		form: "<form class=\"write\" method=\"post\" action=\"" + at + "/rename\">" +
+		form: "<form class=\"write\" method=\"post\" action=\"" + escape(about.at(book, "/rename")) + "\">" +
 			"<div><label for=\"t\">Title</label>" +
 			"<input id=\"t\" type=\"text\" name=\"title\" value=\"" + escape(title) + "\" autofocus>" +
 			"<small class=\"hint\">The id <span class=\"id\">" + escape(about.ID) + "</span> never moves, so links and bookmarks survive. " +
@@ -185,7 +186,7 @@ func Renaming(book string, about About, title string, problem *string) string {
 // remove a tag added since. One hidden field per tag, so a tag with a space
 // needs no quoting.
 func Tagging(book string, about About, tags []string, problem *string) string {
-	at := about.at(book)
+	at := about.at(book, "")
 	held := "<p class=\"said\">This note has no tags yet.</p>"
 	if len(tags) > 0 {
 		var boxes strings.Builder
@@ -200,7 +201,7 @@ func Tagging(book string, about About, tags []string, problem *string) string {
 	}
 	return formPage(formParts{
 		title: "Tags", backTo: at, backLabel: about.Title, said: refusal(problem),
-		form: "<form class=\"write\" method=\"post\" action=\"" + at + "/tags\">" + held +
+		form: "<form class=\"write\" method=\"post\" action=\"" + escape(about.at(book, "/tags")) + "\">" + held +
 			"<div><label for=\"a\">Add tags</label>" +
 			"<input id=\"a\" type=\"text\" name=\"add\" " +
 			"placeholder=\"ops docs &quot;24.04 Dark patterns&quot;\">" +
@@ -216,7 +217,7 @@ func Tagging(book string, about About, tags []string, problem *string) string {
 // arrival is the harmless answer. The file that would go is named, because a
 // title alone does not say which of two notes that share one is meant.
 func Deleting(book string, about About) string {
-	at := about.at(book)
+	at := about.at(book, "")
 	return formPage(formParts{
 		title: "Delete", backTo: at, backLabel: about.Title,
 		// In the said slot, not the form: .said has its own padding and rule,
@@ -225,7 +226,7 @@ func Deleting(book string, about About) string {
 			"<p class=\"doomed filename\"><span class=\"id\">" + escape(about.ID) + "</span>-" + escape(about.Slug) + ".md</p>" +
 			"<p class=\"said\">The file goes and the commit that removed it stays, so " +
 			"<code>noda restore</code> brings it back with its id.</p>",
-		form: "<form class=\"write\" method=\"post\" action=\"" + at + "/delete\">" +
+		form: "<form class=\"write\" method=\"post\" action=\"" + escape(about.at(book, "/delete")) + "\">" +
 			"<div class=\"buttons\">" + cancelLink(at, "Keep it", " autofocus data-key=\"Escape\"") +
 			"<button class=\"danger\" type=\"submit\" data-busy=\"Deleting…\">Delete</button></div></form>",
 	})
