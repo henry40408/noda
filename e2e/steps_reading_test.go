@@ -137,33 +137,18 @@ func registerReadingSteps(scenario *godog.ScenarioContext, w *world) {
 		return nil
 	})
 	scenario.Step(`^the note says when it was made and when it changed$`, func() error {
-		said, err := w.page().About()
-		if err != nil {
-			return err
-		}
-		for _, stamp := range []string{"Created", "Updated"} {
-			if !strings.Contains(said, stamp) {
-				return fmt.Errorf("the note does not say %s: %s", stamp, said)
-			}
-		}
-		return nil
+		return textHolds("the note to say when it was made and when it changed", w.page().About,
+			func(said string) bool {
+				return strings.Contains(said, "Created") && strings.Contains(said, "Updated")
+			})
 	})
 	// The server cannot know the reader's zone, so it sends the file's
 	// `2026-08-15T09:54:23Z` and the script restates it locally. Asserted by
 	// shape, since the answer depends on the machine's zone: a converted stamp
 	// has a comma and no `Z`.
 	scenario.Step(`^the stamps are said in the reader's own words$`, func() error {
-		said, err := w.page().Stamps()
-		if err != nil {
-			return err
-		}
-		if strings.Contains(said, "Z") {
-			return fmt.Errorf("the stamps are still the file's own: %s", said)
-		}
-		if !strings.Contains(said, ", ") {
-			return fmt.Errorf("the stamps were not said again in words: %s", said)
-		}
-		return nil
+		return textHolds("the stamps to be said again in words", w.page().Stamps,
+			func(said string) bool { return !strings.Contains(said, "Z") && strings.Contains(said, ", ") })
 	})
 
 	scenario.Step(`^the bar marks `+quoted+`$`, func(place string) error {
