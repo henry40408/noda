@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.4
 
 require (
-	github.com/chromedp/cdproto v0.160.8
+	github.com/chromedp/cdproto v0.160.12
 	github.com/chromedp/chromedp v0.24.0
 	github.com/cucumber/godog v0.16.0
 )
