@@ -1305,6 +1305,8 @@ const (
 	DeviceBoundSessionFetchResultAttestationSigningError                           DeviceBoundSessionFetchResult = "AttestationSigningError"
 	DeviceBoundSessionFetchResultFederatedRegistrationRedirected                   DeviceBoundSessionFetchResult = "FederatedRegistrationRedirected"
 	DeviceBoundSessionFetchResultCrossSiteRefreshSessionConfig                     DeviceBoundSessionFetchResult = "CrossSiteRefreshSessionConfig"
+	DeviceBoundSessionFetchResultPreProvisionedKeyInUse                            DeviceBoundSessionFetchResult = "PreProvisionedKeyInUse"
+	DeviceBoundSessionFetchResultPreProvisionedKeyDeletedDuringRegistration        DeviceBoundSessionFetchResult = "PreProvisionedKeyDeletedDuringRegistration"
 )
 
 // DeviceBoundSessionFailedRequest details about a failed device bound
@@ -1371,8 +1373,9 @@ type LoadNetworkResourcePageResult struct {
 //
 // See: https://chromedevtools.github.io/devtools-protocol/tot/Network#type-LoadNetworkResourceOptions
 type LoadNetworkResourceOptions struct {
-	DisableCache       bool `json:"disableCache"`
-	IncludeCredentials bool `json:"includeCredentials"`
+	DisableCache       bool         `json:"disableCache"`
+	IncludeCredentials bool         `json:"includeCredentials"`
+	LoaderID           cdp.LoaderID `json:"loaderId,omitempty,omitzero"` // Loader id of the document to get the resource for. If specified, the command fails unless that document is still the current document of the frame. If omitted, the resource is fetched on behalf of whichever document is current in the frame. Ignored for worker targets.
 }
 
 // RequestReferrerPolicy the referrer policy of the request, as defined in
