@@ -699,6 +699,7 @@ const (
 	CommandPageGenerateTestReport                                    = page.CommandGenerateTestReport
 	CommandPageWaitForDebugger                                       = page.CommandWaitForDebugger
 	CommandPageSetInterceptFileChooserDialog                         = page.CommandSetInterceptFileChooserDialog
+	CommandPageHandleFileChooser                                     = page.CommandHandleFileChooser
 	CommandPageSetPrerenderingAllowed                                = page.CommandSetPrerenderingAllowed
 	CommandPageGetAnnotatedPageContent                               = page.CommandGetAnnotatedPageContent
 	CommandPageSetInputVisualization                                 = page.CommandSetInputVisualization
@@ -862,6 +863,7 @@ const (
 	EventStoragePrivateVerificationTokensUpdated                     = "Storage.privateVerificationTokensUpdated"
 	CommandSystemInfoGetInfo                                         = systeminfo.CommandGetInfo
 	CommandSystemInfoGetFeatureState                                 = systeminfo.CommandGetFeatureState
+	CommandSystemInfoGetSupportedScrollbarTypes                      = systeminfo.CommandGetSupportedScrollbarTypes
 	CommandSystemInfoGetProcessInfo                                  = systeminfo.CommandGetProcessInfo
 	CommandTargetActivateTarget                                      = target.CommandActivateTarget
 	CommandTargetLoadTarget                                          = target.CommandLoadTarget
@@ -963,8 +965,8 @@ type Message struct {
 	ID        int64            `json:"id,omitempty,omitzero"`        // Unique message identifier.
 	SessionID target.SessionID `json:"sessionId,omitempty,omitzero"` // Session that the message belongs to when using flat access.
 	Method    MethodType       `json:"method,omitempty,omitzero"`    // Event or command type.
-	Params    jsonv2.Value     `json:"params,omitempty,omitzero"`    // Event or command parameters.
-	Result    jsonv2.Value     `json:"result,omitempty,omitzero"`    // Command return values.
+	Params    jsonv2.Value     `json:"params,omitzero"`              // Event or command parameters.
+	Result    jsonv2.Value     `json:"result,omitzero"`              // Command return values.
 	Error     *Error           `json:"error,omitempty,omitzero"`     // Error message.
 }
 
@@ -2196,6 +2198,8 @@ func UnmarshalMessage(msg *Message, opts ...jsonv2.Options) (any, error) {
 		return emptyVal, nil
 	case CommandPageSetInterceptFileChooserDialog:
 		return emptyVal, nil
+	case CommandPageHandleFileChooser:
+		return emptyVal, nil
 	case CommandPageSetPrerenderingAllowed:
 		return emptyVal, nil
 	case CommandPageGetAnnotatedPageContent:
@@ -2522,6 +2526,8 @@ func UnmarshalMessage(msg *Message, opts ...jsonv2.Options) (any, error) {
 		v = new(systeminfo.GetInfoResult)
 	case CommandSystemInfoGetFeatureState:
 		v = new(systeminfo.GetFeatureStateResult)
+	case CommandSystemInfoGetSupportedScrollbarTypes:
+		v = new(systeminfo.GetSupportedScrollbarTypesResult)
 	case CommandSystemInfoGetProcessInfo:
 		v = new(systeminfo.GetProcessInfoResult)
 	case CommandTargetActivateTarget:
